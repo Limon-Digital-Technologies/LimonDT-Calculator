@@ -674,6 +674,28 @@ export function formatResult(value, { fraction = false, precision = 12 } = {}) {
   return math.format(value, { precision, lowerExp: -9, upperExp: 12 });
 }
 
+export function calculateFractionInputExpression(expression) {
+  const source = String(expression).trim().replace(/,/g, ".");
+  if (!source) throw new Error("Введите выражение.");
+  let value;
+  try {
+    value = evaluateExpression(source);
+  } catch (error) {
+    if (/^(Unexpected|Parenthesis|Value expected|Too many closing parentheses)/i.test(error.message || "")) {
+      throw new Error("Проверьте числа, знаки и скобки в выражении.");
+    }
+    throw error;
+  }
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    throw new Error("Результат должен быть действительным числом.");
+  }
+  return {
+    value,
+    fraction: formatResult(value, { fraction: true }),
+    decimal: formatResult(value),
+  };
+}
+
 function approximateFraction(value, maxDenominator = 10000, tolerance = 1e-10) {
   if (!Number.isFinite(value) || Math.abs(value) > 1e9) return null;
   if (Number.isInteger(value)) return String(value);
@@ -708,6 +730,72 @@ export function fractionFromParts(numerator, denominator) {
     throw new Error("Укажите числитель и ненулевой знаменатель.");
   }
   return formatResult(math.fraction(numerator, denominator), { fraction: true });
+}
+
+export function calculateFractionOperation(
+  leftNumerator,
+  leftDenominator,
+  operator,
+  rightNumerator,
+  rightDenominator,
+) {
+  return calculateFractionExpression(
+    [
+      { numerator: leftNumerator, denominator: leftDenominator },
+      { numerator: rightNumerator, denominator: rightDenominator },
+    ],
+    [operator],
+  );
+}
+
+export function calculateFractionExpression(fractions, operators) {
+  if (!Array.isArray(fractions) || fractions.length === 0 || !Array.isArray(operators)
+    || operators.length !== fractions.length - 1) {
+    throw new Error("Добавьте дроби и выберите действия между ними.");
+  }
+
+  const evaluatePart = (input, name) => {
+    const expression = String(input).trim().replace(/,/g, ".").replace(/\s+/g, " ");
+    if (!expression) throw new Error(`Введите ${name}.`);
+    const value = evaluateExpression(expression);
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new Error(`${name[0].toUpperCase()}${name.slice(1)} должен быть числом.`);
+    }
+    return value;
+  };
+  let groupDepth = 0;
+  const parts = fractions.map(({ numerator, denominator, openGroups = 0, closeGroups = 0 }, index) => {
+    if (!Number.isInteger(openGroups) || openGroups < 0 || !Number.isInteger(closeGroups) || closeGroups < 0) {
+      throw new Error("Некорректные скобки в выражении.");
+    }
+    groupDepth += openGroups;
+    if (closeGroups > groupDepth) throw new Error("Нет открывающей скобки для закрывающей.");
+    groupDepth -= closeGroups;
+    const top = evaluatePart(numerator, `числитель дроби ${index + 1}`);
+    const bottom = evaluatePart(denominator, `знаменатель дроби ${index + 1}`);
+    if (bottom === 0) throw new Error("Знаменатель не может быть равен нулю.");
+    const operator = operators[index];
+    if (index < operators.length && !["+", "-", "*", "/"].includes(operator)) {
+      throw new Error("Выберите действие с дробями.");
+    }
+    return {
+      value: top / bottom,
+      expression: `${"(".repeat(openGroups)}((${top})/(${bottom}))${")".repeat(closeGroups)}`,
+    };
+  });
+  if (groupDepth !== 0) throw new Error("Закройте скобки в выражении.");
+  if (operators.some((operator, index) => operator === "/" && parts[index + 1].value === 0)) {
+    throw new Error("Нельзя делить на нулевую дробь.");
+  }
+  const combinedExpression = parts.map((part, index) => `${part.expression}${operators[index] || ""}`).join("");
+  const value = evaluateExpression(combinedExpression);
+  if (!Number.isFinite(value)) throw new Error("Результат вышел за допустимый диапазон.");
+
+  return {
+    value,
+    fraction: formatResult(value, { fraction: true }),
+    decimal: formatResult(value),
+  };
 }
 
 export function derivativeAt(expression, x) {
@@ -933,9 +1021,9 @@ export function convertProfessionalUnit(value, category, from, to) {
     if (to === "f") result = celsius * 9 / 5 + 32;
     if (to === "k") result = celsius + 273.15;
     if (!Number.isFinite(result)) throw new Error("Выберите единицы температуры.");
-    return roundMoney(result);
+    return result;
   }
   const units = category === "length" ? lengthUnits : category === "mass" ? massUnits : null;
   if (!units?.[from] || !units[to]) throw new Error("Выберите единицы измерения.");
-  return roundMoney(value * units[from] / units[to]);
+  return value * units[from] / units[to];
 }

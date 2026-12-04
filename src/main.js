@@ -1,6 +1,6 @@
 import "./style.css";
 import { createClient } from "@supabase/supabase-js";
-import { isTauri } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Effect, getCurrentWindow } from "@tauri-apps/api/window";
 import "@fontsource/inter/400.css";
 import "@fontsource/inter/500.css";
@@ -11,6 +11,7 @@ import "@fontsource/jetbrains-mono/400.css";
 import "@fontsource/jetbrains-mono/500.css";
 import logoUrl from "../128x128.png";
 import {
+  calculateFractionExpression,
   calculateProgrammerOperation,
   calculateLoan,
   calculateCompoundInterest,
@@ -49,6 +50,7 @@ const supabase = createClient(supabaseUrl, supabasePublishableKey, {
     detectSessionInUrl: false,
   },
 });
+let calculatorConnectionRevision = 0;
 const financeCurrencies = [
   ["RUB", "Российский рубль"],
   ["USD", "Доллар США"],
@@ -59,6 +61,7 @@ const financeCurrencies = [
   ["JPY", "Японская иена"],
 ];
 let lastRenderedScreen = null;
+let modeTransitionPending = false;
 const modes = ["normal", "advanced", "professional"];
 const modeLabels = {
   normal: "Обычный",
@@ -101,6 +104,10 @@ const state = {
   chartData: null,
   chartError: "",
   professionalExpression: "",
+  advancedPanel: "scientific",
+  fractionTransitionPending: false,
+  fractionTransitionRevision: 0,
+  fractionCalc: { fractions: [{ numerator: "", denominator: "", openGroups: 0, closeGroups: 0 }], operators: [], activeIndex: 0 },
   professionalAngle: "RAD",
   professionalResult: "",
   professionalError: "",
@@ -129,6 +136,9 @@ const state = {
   accountAuthMode: "sign-in",
   accountAuthBusy: false,
   accountAuthMessage: null,
+  accountConnectionUserId: null,
+  accountConnectionStatus: "idle",
+  accountConnectionMessage: null,
   accountAuthDraft: { name: "", email: "" },
   accountSettingsOpen: false,
   language: savedAppSettings.language,
@@ -194,6 +204,73 @@ function escapeHtml(value) {
 
 const englishTranslations = {
   "Точность в каждом вычислении": "Precision in every calculation",
+  "Калькулятор дробей": "Fraction calculator",
+  "← Научный калькулятор": "← Scientific calculator",
+  "Создавайте выражения из нескольких дробей. В числителе и знаменателе поддерживаются скобки и арифметика.": "Build expressions from multiple fractions. Numerators and denominators support parentheses and arithmetic.",
+  "Составьте расчёт": "Build an expression",
+  "＋ Добавить дробь": "＋ Add fraction",
+  "Добавить дробь": "Add fraction",
+  "Удалить дробь": "Remove fraction",
+  "Числитель": "Numerator",
+  "Знаменатель": "Denominator",
+  "ВЫРАЖЕНИЕ": "EXPRESSION",
+  "Обычная запись: (1/2 + 1/3) × 3/4": "Standard notation: (1/2 + 1/3) × 3/4",
+  "Например: (1/2 + 1/3) × 3/4": "For example: (1/2 + 1/3) × 3/4",
+  "Математическое выражение": "Mathematical expression",
+  "Состав выражения": "Expression components",
+  "Убрать скобки": "Remove parentheses",
+  "Открыть скобку перед текущей дробью": "Open a parenthesis before the current fraction",
+  "Закрыть скобку после текущей дроби": "Close a parenthesis after the current fraction",
+  "Открыть скобку перед выбранной дробью": "Open a parenthesis before the selected fraction",
+  "Закрыть скобку после выбранной дроби": "Close a parenthesis after the selected fraction",
+  "Убрать открывающую скобку": "Remove the opening parenthesis",
+  "Убрать закрывающую скобку": "Remove the closing parenthesis",
+  "Нажмите, чтобы убрать скобку и её пару": "Click to remove this parenthesis and its pair",
+  "Сначала откройте скобку перед дробью": "Open a parenthesis before this fraction first",
+  "Вставить в активное поле": "Insert into active field",
+  "Клавиатура дробного выражения": "Fraction expression keypad",
+  "Копировать ответ": "Copy answer",
+  "Вставить шаблон дроби": "Insert fraction template",
+  "Визуальный вид выражения": "Visual expression preview",
+  "ВИЗУАЛЬНО": "VISUAL",
+  "Проверьте числа, знаки и скобки в выражении.": "Check the numbers, operators, and parentheses in the expression.",
+  "Результат должен быть действительным числом.": "The result must be a real number.",
+  "Ответ автоматически сокращается. Выражения в полях можно вводить с клавиатуры или кнопками.": "The answer is reduced automatically. Enter expressions with your keyboard or the buttons.",
+  "Группировать": "Group",
+  "± Знак": "± Sign",
+  "⅟ Вложенная дробь": "⅟ Nested fraction",
+  "Создайте выражение минимум из двух дробей.": "Build an expression with at least two fractions.",
+  "Добавьте дроби и выберите действия между ними.": "Add fractions and choose operations between them.",
+  "Научный": "Scientific",
+  "Дроби": "Fractions",
+  "КАЛЬКУЛЯТОР ДРОБЕЙ": "FRACTION CALCULATOR",
+  "В числителе и знаменателе можно вводить выражения со скобками.": "You can enter parenthesized expressions in the numerator and denominator.",
+  "Дробь A": "Fraction A",
+  "Дробь B": "Fraction B",
+  "Дробь A: числитель": "Fraction A: numerator",
+  "Дробь A: знаменатель": "Fraction A: denominator",
+  "Дробь B: числитель": "Fraction B: numerator",
+  "Дробь B: знаменатель": "Fraction B: denominator",
+  "Действие с дробями": "Fraction operation",
+  "Кнопки ввода выражений": "Expression input buttons",
+  "Результат": "Result",
+  "числитель": "numerator",
+  "знаменатель": "denominator",
+  "Числитель первой дроби": "Numerator of the first fraction",
+  "Знаменатель первой дроби": "Denominator of the first fraction",
+  "Числитель второй дроби": "Numerator of the second fraction",
+  "Знаменатель второй дроби": "Denominator of the second fraction",
+  "Введите числитель первой дроби.": "Enter the numerator of the first fraction.",
+  "Введите знаменатель первой дроби.": "Enter the denominator of the first fraction.",
+  "Введите числитель второй дроби.": "Enter the numerator of the second fraction.",
+  "Введите знаменатель второй дроби.": "Enter the denominator of the second fraction.",
+  "Знаменатель не может быть равен нулю.": "A denominator cannot be zero.",
+  "Нельзя делить на нулевую дробь.": "Cannot divide by a zero fraction.",
+  "Выберите действие с дробями.": "Choose an operation for the fractions.",
+  "Числитель первой дроби должен быть числом.": "The numerator of the first fraction must be a number.",
+  "Знаменатель первой дроби должен быть числом.": "The denominator of the first fraction must be a number.",
+  "Числитель второй дроби должен быть числом.": "The numerator of the second fraction must be a number.",
+  "Знаменатель второй дроби должен быть числом.": "The denominator of the second fraction must be a number.",
   "Обычный": "Basic",
   "Продвинутый": "Advanced",
   "Профессиональный": "Professional",
@@ -207,6 +284,7 @@ const englishTranslations = {
   "История пока пуста": "No history yet",
   "Ваши вычисления будут здесь": "Your calculations will appear here",
   "Режим калькулятора": "Calculator mode",
+  "Режим продвинутого калькулятора": "Advanced calculator mode",
   "Режим аккаунта": "Account mode",
   "Аккаунт Limon": "Limon account",
   "Язык интерфейса": "Interface language",
@@ -526,6 +604,20 @@ const originalAttributeValues = new WeakMap();
 function translateUiText(text) {
   if (state.language !== "en") return text;
   if (englishTranslations[text]) return englishTranslations[text];
+  const fractionNumber = text.match(/^Дробь (\d+)$/);
+  if (fractionNumber) return `Fraction ${fractionNumber[1]}`;
+  const selectedFraction = text.match(/^Дробь (\d+) выбрана$/);
+  if (selectedFraction) return `Fraction ${selectedFraction[1]} selected`;
+  const fractionField = text.match(/^Дробь (\d+): (числитель|знаменатель)$/);
+  if (fractionField) return `Fraction ${fractionField[1]}: ${fractionField[2] === "числитель" ? "numerator" : "denominator"}`;
+  const fractionPart = text.match(/^Введите (числитель|знаменатель) дроби (\d+)\.$/);
+  if (fractionPart) return `Enter fraction ${fractionPart[2]} ${fractionPart[1] === "числитель" ? "numerator" : "denominator"}.`;
+  const invalidFractionPart = text.match(/^(Числитель|Знаменатель) дроби (\d+) должен быть числом\.$/);
+  if (invalidFractionPart) return `Fraction ${invalidFractionPart[2]} ${invalidFractionPart[1] === "Числитель" ? "numerator" : "denominator"} must be a number.`;
+  const fractionAction = text.match(/^Действие между дробями (\d+) и (\d+)$/);
+  if (fractionAction) return `Operation between fractions ${fractionAction[1]} and ${fractionAction[2]}`;
+  const fractionDelete = text.match(/^Удалить дробь (\d+)$/);
+  if (fractionDelete) return `Remove fraction ${fractionDelete[1]}`;
   const insertionHint = text.match(/^Вставить (.+) в редактор$/);
   if (insertionHint) return `Insert ${insertionHint[1]} into the editor`;
   const bitLabel = text.match(/^Бит (\d+): (включён|выключен)$/);
@@ -691,6 +783,17 @@ function accountAuthNotice() {
   return `<div class="account-auth-notice account-auth-notice--${type}" role="${type === "error" ? "alert" : "status"}">${escapeHtml(state.accountAuthMessage.text)}</div>`;
 }
 
+function accountConnectionNotice() {
+  if (state.accountConnectionStatus === "idle") return "";
+  const isError = state.accountConnectionStatus === "error";
+  const message = state.accountConnectionStatus === "syncing"
+    ? "Подключаем калькулятор к Limon ID…"
+    : isError
+      ? state.accountConnectionMessage
+      : "Калькулятор подключён и доступен для упоминаний в Limon Notes через @.";
+  return `<div class="account-auth-notice account-auth-notice--${isError ? "error" : "success"}" role="${isError ? "alert" : "status"}">${escapeHtml(message)}</div>`;
+}
+
 function renderAccountDrawer() {
   const signedIn = Boolean(state.accountUser);
   const signUp = state.accountAuthMode === "sign-up";
@@ -702,7 +805,8 @@ function renderAccountDrawer() {
     ? `<div class="account-loading"><span class="account-loading__spinner"></span><p>Проверяем аккаунт…</p></div>`
     : signedIn
       ? `<div class="account-profile">${avatar}<div><strong>${escapeHtml(state.accountUser.name)}</strong><span>${escapeHtml(state.accountUser.email)}</span></div></div>
-        <p class="account-description">Вы вошли в аккаунт Limon. Подключение общих данных между приложениями появится позже.</p>
+        <p class="account-description">Это подключает калькулятор к вашему Limon ID. История вычислений и настройки пока не синхронизируются.</p>
+        ${accountConnectionNotice()}
         ${accountAuthNotice()}
         <button class="button button--secondary account-sign-out" type="button" data-auth-action="sign-out" ${disabled ? "disabled" : ""}>${disabled ? "Выходим…" : "Выйти из аккаунта"}</button>`
       : `<div class="account-mode-switch" role="tablist" aria-label="Режим аккаунта">
@@ -716,7 +820,7 @@ function renderAccountDrawer() {
           <label>Пароль<input name="password" type="password" autocomplete="${signUp ? "new-password" : "current-password"}" minlength="6" placeholder="${signUp ? "Не менее 6 символов" : "Введите пароль"}" required ${disabled ? "disabled" : ""} /></label>
           <button class="button button--primary account-auth-submit" type="submit" ${disabled ? "disabled" : ""}>${disabled ? "Подождите…" : signUp ? "Создать аккаунт" : "Войти"}</button>
         </form>
-        <p class="account-description">Один аккаунт для экосистемы Limon. Синхронизация данных появится позже.</p>`;
+        <p class="account-description">Войдите в Limon ID, чтобы подключить калькулятор и упоминать его в Limon Notes через @.</p>`;
 
   return `<div class="account-overlay" data-account-overlay aria-hidden="${!state.accountOpen}">
     <button class="account-scrim" type="button" data-account-close aria-label="Закрыть меню аккаунта"></button>
@@ -980,6 +1084,134 @@ function renderFunctionPanel() {
     button("(", "(", "key--function"),
     button(")", ")", "key--function"),
   ].join("")}</div></section>`;
+}
+
+function getFractionCalculation() {
+  const { fractions, operators } = state.fractionCalc;
+  if (fractions.every(({ numerator, denominator }) => !numerator.trim() && !denominator.trim())) return { result: null, error: "" };
+  try {
+    return {
+      result: calculateFractionExpression(fractions, operators),
+      error: "",
+    };
+  } catch (error) {
+    return { result: null, error: error.message || "Не удалось вычислить дроби." };
+  }
+}
+
+function fractionResultMarkup(fraction) {
+  const [numerator, denominator, ...extra] = String(fraction).split("/");
+  if (!denominator || extra.length) return escapeHtml(fraction);
+  return `<span class="fraction-answer-numerator">${escapeHtml(numerator)}</span>
+    <span class="fraction-answer-bar"></span>
+    <span class="fraction-answer-denominator">${escapeHtml(denominator)}</span>`;
+}
+
+function fractionPreviewTextMarkup(text) {
+  return escapeHtml(text)
+    .replace(/\(/g, '<span class="fraction-preview-parenthesis">(</span>')
+    .replace(/\)/g, '<span class="fraction-preview-parenthesis">)</span>');
+}
+
+function unwrapFractionPreviewGroup(value) {
+  if (!value.startsWith("(") || !value.endsWith(")")) return value;
+  let depth = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] === "(") depth += 1;
+    if (value[index] === ")") depth -= 1;
+    if (depth === 0 && index < value.length - 1) return value;
+  }
+  return value.slice(1, -1);
+}
+
+function fractionPreviewMarkup(expression) {
+  const fractionPattern = /(\([^()]*\)|(?:\d+(?:[.,]\d*)?|[.,]\d+))[ \t]*\/[ \t]*(\([^()]*\)|(?:\d+(?:[.,]\d*)?|[.,]\d+))/g;
+  let markup = "";
+  let cursor = 0;
+  for (const match of expression.matchAll(fractionPattern)) {
+    markup += fractionPreviewTextMarkup(expression.slice(cursor, match.index));
+    const numerator = unwrapFractionPreviewGroup(match[1]);
+    const denominator = unwrapFractionPreviewGroup(match[2]);
+    markup += `<span class="fraction-visual-fraction" style="width:${match[0].length}ch">
+      <span class="fraction-visual-stack">
+        <span>${fractionPreviewMarkup(numerator)}</span>
+        <span class="fraction-visual-bar"></span>
+        <span>${fractionPreviewMarkup(denominator)}</span>
+      </span>
+    </span>`;
+    cursor = match.index + match[0].length;
+  }
+  return markup + fractionPreviewTextMarkup(expression.slice(cursor));
+}
+
+function fractionExpressionVisualMarkup(expression) {
+  if (!expression) {
+    return `<span class="fraction-expression-placeholder">${escapeHtml(translateUiText("Например: (1/2 + 1/3) × 3/4"))}</span>`;
+  }
+  return fractionPreviewMarkup(expression);
+}
+
+function syncFractionVisualScroll(input) {
+  const visual = root.querySelector(".fraction-expression-visual");
+  if (visual) visual.scrollLeft = input.scrollLeft;
+}
+
+function renderFractionScreen() {
+  const { result, error } = getFractionCalculation();
+  const { fractions, operators } = state.fractionCalc;
+  const termMarkup = fractions.map((term, index) => {
+    const inputLength = Math.max(7, term.numerator.length, term.denominator.length);
+    const opening = Array.from({ length: term.openGroups }, () => `<button type="button" class="fraction-group-marker" data-fraction-group-marker="open" data-fraction-index="${index}" aria-label="Убрать открывающую скобку">(</button>`).join("");
+    const closing = Array.from({ length: term.closeGroups }, () => `<button type="button" class="fraction-group-marker" data-fraction-group-marker="close" data-fraction-index="${index}" aria-label="Убрать закрывающую скобку">)</button>`).join("");
+    return `<button type="button" class="fraction-group-slot" data-fraction-group-add="open" data-fraction-index="${index}" aria-label="Поставить открывающую скобку перед дробью">(</button>${opening}
+    <div class="fraction-term-card ${state.fractionCalc.activeIndex === index ? "is-active" : ""}" data-fraction-select="${index}" style="--fraction-input-ch:${inputLength}">
+      <button type="button" class="fraction-remove" data-fraction-remove="${index}" ${fractions.length === 1 ? "disabled" : ""} aria-label="Удалить дробь">×</button>
+      <input class="fraction-input" data-fraction-part="numerator" data-fraction-index="${index}" value="${escapeHtml(term.numerator)}" inputmode="decimal" aria-label="Числитель дроби ${index + 1}">
+      <span class="fraction-bar"></span>
+      <input class="fraction-input" data-fraction-part="denominator" data-fraction-index="${index}" value="${escapeHtml(term.denominator)}" inputmode="decimal" aria-label="Знаменатель дроби ${index + 1}">
+    </div>${closing}<button type="button" class="fraction-group-slot" data-fraction-group-add="close" data-fraction-index="${index}" aria-label="Поставить закрывающую скобку после дроби">)</button>
+    ${index < operators.length ? `<div class="fraction-join"><select class="fraction-operator-select" data-fraction-operator="${index}" aria-label="Действие после дроби ${index + 1}">
+      ${["+", "−", "×", "÷"].map((symbol, optionIndex) => `<option value="${["+", "-", "*", "/"][optionIndex]}" ${operators[index] === ["+", "-", "*", "/"][optionIndex] ? "selected" : ""}>${symbol}</option>`).join("")}
+    </select></div>` : ""}`;
+  }).join("");
+  return `<section class="fraction-screen">
+    <header class="fraction-screen-heading">
+      <div><span class="professional-eyebrow">ADVANCED CALCULATOR</span><h1>Калькулятор дробей</h1></div>
+      <button type="button" class="workspace-tool-back fraction-back" data-advanced-panel="scientific">← Научный калькулятор</button>
+    </header>
+    <div class="fraction-workspace">
+      <section class="fraction-editor-card">
+        <div class="fraction-editor-heading">
+          <span class="professional-eyebrow">ВЫРАЖЕНИЕ</span>
+          <div class="fraction-expression-actions"><button type="button" class="fraction-add" data-fraction-add>+ Дробь</button></div>
+        </div>
+        <div class="fraction-chain" aria-label="Редактор дробного выражения">${termMarkup}</div>
+        <div class="fraction-result-card" aria-live="polite">
+          <div class="fraction-answer"><span class="professional-eyebrow">ОТВЕТ</span>
+            <strong class="fraction-result-value" data-fraction-result aria-label="${result ? escapeHtml(result.fraction) : "Нет результата"}">${result ? fractionResultMarkup(result.fraction) : "—"}</strong>
+            <span class="fraction-result-decimal" data-fraction-decimal>${result ? `≈ ${escapeHtml(localizeDecimal(result.decimal))}` : ""}</span>
+          </div>
+          <button type="button" class="fraction-copy" data-fraction-copy ${result ? "" : "disabled"}>Копировать ответ</button>
+          <p class="fraction-error" data-fraction-error>${escapeHtml(error)}</p>
+        </div>
+      </section>
+    </div>
+  </section>`;
+}
+
+function refreshFractionResult() {
+  const { result, error } = getFractionCalculation();
+  const fraction = root.querySelector("[data-fraction-result]");
+  const decimal = root.querySelector("[data-fraction-decimal]");
+  const errorMessage = root.querySelector("[data-fraction-error]");
+  const copyButton = root.querySelector("[data-fraction-copy]");
+  if (fraction) {
+    fraction.innerHTML = result ? fractionResultMarkup(result.fraction) : "—";
+    fraction.setAttribute("aria-label", result ? result.fraction : "Нет результата");
+  }
+  if (decimal) decimal.textContent = result ? `≈ ${localizeDecimal(result.decimal)}` : "";
+  if (errorMessage) errorMessage.textContent = translateUiText(error);
+  if (copyButton) copyButton.disabled = !result;
 }
 
 const professionalTabs = [
@@ -1496,12 +1728,12 @@ function renderConverterTab() {
   let result = "—";
   let error = "";
   try {
-    result = formatFinanceMoney(convertProfessionalUnit(
+    result = localizeDecimal(formatResult(convertProfessionalUnit(
       Number(state.converterValue.replace(",", ".")),
       category,
       state.converterFrom,
       state.converterTo,
-    ));
+    )));
   } catch (caught) {
     error = caught.message || "Не удалось преобразовать единицы.";
   }
@@ -1647,8 +1879,11 @@ function renderHistory() {
 function render() {
   const screenKey = state.mode === "professional"
     ? `${state.mode}:${state.professionalTool}:${state.professionalTab}:${state.professionalFinanceTab}`
-    : state.mode;
+    : state.mode === "advanced" ? `${state.mode}:${state.advancedPanel}` : state.mode;
   const screenChanged = screenKey !== lastRenderedScreen;
+  const advancedPanelChanged = state.mode === "advanced"
+    && lastRenderedScreen?.startsWith("advanced:")
+    && screenChanged;
   lastRenderedScreen = screenKey;
   document.body.classList.toggle("professional-mode", state.mode === "professional");
   document.body.classList.toggle("theme-dark", state.theme === "dark");
@@ -1674,10 +1909,16 @@ function render() {
           ${modes.map((mode) => `<button class="mode-tab ${state.mode === mode ? "is-active" : ""}" data-mode="${mode}" aria-pressed="${state.mode === mode}">${modeLabels[mode]}</button>`).join("")}
         </nav>
       </header>
-      <div class="workspace">
+      ${state.mode === "advanced" && state.advancedPanel === "fraction"
+        ? renderFractionScreen()
+        : `<div class="workspace">
         <section class="calculator">
           ${state.mode === "advanced" ? `<div class="calculator-toolbar">
             <div class="toolbar-actions advanced-actions">
+              <div class="advanced-panel-switch" aria-label="Режим продвинутого калькулятора">
+                <button type="button" class="toolbar-chip ${state.advancedPanel === "scientific" ? "is-active" : ""}" data-advanced-panel="scientific" aria-pressed="${state.advancedPanel === "scientific"}">Научный</button>
+                <button type="button" class="toolbar-chip ${state.advancedPanel === "fraction" ? "is-active" : ""}" data-advanced-panel="fraction" aria-pressed="${state.advancedPanel === "fraction"}">Дроби</button>
+              </div>
               <button class="toolbar-chip" data-action="angle" aria-label="Переключить режим углов" title="Режим углов">${state.angle}</button>
               <div class="memory-actions" aria-label="Калькулятор памяти">
                 <button class="toolbar-chip" data-memory="clear" title="Очистить память" aria-label="Очистить память">MC</button>
@@ -1704,12 +1945,101 @@ function render() {
           <div class="history__heading"><div><span class="eyebrow">ВАШИ ДАННЫЕ</span><h2>История</h2></div><div class="history__actions"><span class="history-storage" title="История хранится только на этом устройстве" aria-label="История хранится только на этом устройстве">ⓘ</span><button class="text-button" data-action="clear-history" ${state.history.length ? "" : "disabled"}>Очистить</button></div></div>
           <div class="history__list">${renderHistory()}</div>
         </aside>
-      </div>
+      </div>`}
       <div class="toast-region" aria-live="polite"></div>
     </main>`;
   renderAccountControls();
   applyLanguage();
-  if (screenChanged) root.firstElementChild?.classList.add("screen-enter");
+  if (screenChanged && !advancedPanelChanged) root.firstElementChild?.classList.add("screen-enter");
+}
+
+function setMode(nextMode) {
+  if (nextMode !== "advanced") state.advancedPanel = "scientific";
+  state.mode = nextMode;
+  updateResult();
+}
+
+async function transitionCalculatorMode(nextMode) {
+  if (modeTransitionPending || !modes.includes(nextMode) || nextMode === state.mode) return;
+  if (state.fractionTransitionPending) {
+    state.fractionTransitionPending = false;
+    state.fractionTransitionRevision += 1;
+  }
+
+  const outgoing = root.firstElementChild;
+  if (!outgoing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    setMode(nextMode);
+    return;
+  }
+
+  modeTransitionPending = true;
+  const direction = Math.sign(modes.indexOf(nextMode) - modes.indexOf(state.mode));
+  const exitX = -direction * (window.innerWidth + outgoing.getBoundingClientRect().width);
+  outgoing.classList.remove("screen-enter");
+  outgoing.inert = true;
+  const exitAnimation = outgoing.animate([
+    { opacity: 1, transform: "translateX(0) scale(1)", offset: 0 },
+    { opacity: 1, transform: "translateX(0) scale(1.04)", offset: 0.77 },
+    { opacity: 0, transform: `translateX(${exitX}px) scale(.88)`, offset: 1 },
+  ], { duration: 650, easing: "cubic-bezier(.22,.75,.2,1)", fill: "forwards" });
+  await new Promise((resolve) => {
+    exitAnimation.onfinish = resolve;
+    exitAnimation.oncancel = resolve;
+  });
+
+  setMode(nextMode);
+  const incoming = root.firstElementChild;
+  root.firstElementChild?.classList.remove("screen-enter");
+  if (incoming) {
+    const enterX = -exitX;
+    const enterAnimation = incoming.animate([
+      { opacity: 0, transform: `translateX(${enterX}px) scale(.88)`, offset: 0 },
+      { opacity: 1, transform: "translateX(0) scale(1.04)", offset: 0.72 },
+      { opacity: 1, transform: "translateX(0) scale(1)", offset: 1 },
+    ], { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
+    await new Promise((resolve) => {
+      enterAnimation.onfinish = resolve;
+      enterAnimation.oncancel = resolve;
+    });
+    enterAnimation.cancel();
+  }
+  modeTransitionPending = false;
+}
+
+function transitionAdvancedPanel(nextPanel) {
+  if (state.advancedPanel === nextPanel || state.fractionTransitionPending) return;
+  const outgoingSelector = nextPanel === "fraction" ? ".workspace" : ".fraction-screen";
+  const outgoing = root.querySelector(outgoingSelector);
+  if (!outgoing) {
+    state.advancedPanel = nextPanel;
+    render();
+    return;
+  }
+
+  state.fractionTransitionPending = true;
+  const revision = ++state.fractionTransitionRevision;
+  root.firstElementChild?.classList.remove("screen-enter");
+  let fallbackTimer;
+  const finish = () => {
+    if (!state.fractionTransitionPending || revision !== state.fractionTransitionRevision) return;
+    state.fractionTransitionPending = false;
+    window.clearTimeout(fallbackTimer);
+    state.advancedPanel = nextPanel;
+    render();
+    const incoming = root.querySelector(nextPanel === "fraction" ? ".fraction-screen" : ".workspace");
+    if (!incoming) return;
+    incoming.classList.add("fraction-surface-arrive");
+    incoming.addEventListener("animationend", (event) => {
+      if (event.target === incoming && event.animationName === "fraction-screen-arrive") {
+        incoming.classList.remove("fraction-surface-arrive");
+      }
+    });
+  };
+  outgoing.addEventListener("animationend", (event) => {
+    if (event.target === outgoing && event.animationName === "fraction-screen-retreat") finish();
+  });
+  outgoing.classList.add("fraction-surface-retreat");
+  fallbackTimer = window.setTimeout(finish, 380);
 }
 
 function workspaceSuggestionsFor(text, selectionStart, selectionEnd) {
@@ -2012,6 +2342,20 @@ root.addEventListener("input", (event) => {
     state.accountAuthDraft[event.target.name] = event.target.value;
     return;
   }
+  if (event.target.matches("[data-fraction-part]")) {
+    const index = Number(event.target.dataset.fractionIndex);
+    const part = event.target.dataset.fractionPart;
+    if (!Number.isInteger(index) || !state.fractionCalc.fractions[index] || !["numerator", "denominator"].includes(part)) return;
+    state.fractionCalc.activeIndex = index;
+    state.fractionCalc.fractions[index][part] = event.target.value;
+    const card = event.target.closest(".fraction-term-card");
+    if (card) {
+      const term = state.fractionCalc.fractions[index];
+      card.style.setProperty("--fraction-input-ch", String(Math.max(7, term.numerator.length, term.denominator.length)));
+    }
+    refreshFractionResult();
+    return;
+  }
   if (event.target.matches("[data-finance-field]")) {
     const field = event.target.dataset.financeField;
     const selectionStart = event.target.selectionStart;
@@ -2061,7 +2405,46 @@ root.addEventListener("input", (event) => {
   updateWorkspaceText(editor.value, editor.selectionStart, editor.selectionEnd);
 });
 
+root.addEventListener("focusin", (event) => {
+  if (event.target.matches("[data-fraction-part]")) {
+    state.fractionCalc.activeIndex = Number(event.target.dataset.fractionIndex);
+    root.querySelectorAll(".fraction-term-card").forEach((card) => card.classList.toggle("is-active", Number(card.dataset.fractionSelect) === state.fractionCalc.activeIndex));
+    return;
+  }
+  if (event.target.matches("[data-fraction-expression]")) {
+    state.fractionCursor = {
+      start: event.target.selectionStart ?? event.target.value.length,
+      end: event.target.selectionEnd ?? event.target.value.length,
+    };
+  }
+});
+
+root.addEventListener("pointerup", (event) => {
+  if (event.target.matches("[data-fraction-expression]")) {
+    state.fractionCursor = {
+      start: event.target.selectionStart ?? event.target.value.length,
+      end: event.target.selectionEnd ?? event.target.value.length,
+    };
+  }
+});
+
+root.addEventListener("keyup", (event) => {
+  if (event.target.matches("[data-fraction-expression]")) {
+    state.fractionCursor = {
+      start: event.target.selectionStart ?? event.target.value.length,
+      end: event.target.selectionEnd ?? event.target.value.length,
+    };
+  }
+});
+
 root.addEventListener("change", (event) => {
+  if (event.target.matches("[data-fraction-operator]")) {
+    const index = Number(event.target.dataset.fractionOperator);
+    if (!Number.isInteger(index) || !state.fractionCalc.operators[index]) return;
+    state.fractionCalc.operators[index] = event.target.value;
+    refreshFractionResult();
+    return;
+  }
   if (event.target.matches("[data-app-setting]")) {
     const setting = event.target.dataset.appSetting;
     if (setting === "language") {
@@ -2109,6 +2492,43 @@ root.addEventListener("change", (event) => {
 });
 
 root.addEventListener("keydown", (event) => {
+  if (event.target.matches("[data-fraction-part]") && event.key === "Enter") {
+    event.preventDefault();
+    const index = Number(event.target.dataset.fractionIndex);
+    if (event.target.dataset.fractionPart === "numerator") {
+      root.querySelector(`[data-fraction-part="denominator"][data-fraction-index="${index}"]`)?.focus();
+    } else {
+      state.fractionCalc.fractions.push({ numerator: "", denominator: "", openGroups: 0, closeGroups: 0 });
+      state.fractionCalc.operators.push("+");
+      state.fractionCalc.activeIndex = state.fractionCalc.fractions.length - 1;
+      render();
+      root.querySelector(`[data-fraction-part="numerator"][data-fraction-index="${state.fractionCalc.activeIndex}"]`)?.focus();
+    }
+    return;
+  }
+  if (event.target.matches("[data-fraction-expression]") && event.key === "Tab") {
+    const expression = event.target.value;
+    const nextSlot = expression.indexOf(")/(", state.fractionCursor.start);
+    if (nextSlot !== -1) {
+      event.preventDefault();
+      const caret = nextSlot + 3;
+      state.fractionCursor = { start: caret, end: caret };
+      event.target.setSelectionRange(caret, caret);
+      return;
+    }
+  }
+  if (event.target.matches("[data-fraction-expression]") && event.key === "Enter") {
+    event.preventDefault();
+    refreshFractionResult();
+    const answer = root.querySelector(".fraction-result-card");
+    answer?.classList.remove("fraction-answer-updated");
+    requestAnimationFrame(() => answer?.classList.add("fraction-answer-updated"));
+    return;
+  }
+  if (event.key === "Escape" && state.mode === "advanced" && state.advancedPanel === "fraction") {
+    transitionAdvancedPanel("scientific");
+    return;
+  }
   if (!event.target.matches(".workspace-editor") || !state.workspaceAutocomplete?.items.length) return;
   const autocomplete = state.workspaceAutocomplete;
   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -2135,6 +2555,164 @@ root.addEventListener("keydown", (event) => {
 root.addEventListener("click", async (event) => {
   const target = event.target.closest("button");
   if (!target) return;
+  if (target.dataset.advancedPanel) {
+    transitionAdvancedPanel(target.dataset.advancedPanel);
+    return;
+  }
+  if (target.hasAttribute("data-fraction-add")) {
+    state.fractionCalc.fractions.push({ numerator: "", denominator: "", openGroups: 0, closeGroups: 0 });
+    state.fractionCalc.operators.push("+");
+    state.fractionCalc.activeIndex = state.fractionCalc.fractions.length - 1;
+    render();
+    root.querySelector(`[data-fraction-part="numerator"][data-fraction-index="${state.fractionCalc.fractions.length - 1}"]`)?.focus();
+    return;
+  }
+  if (target.dataset.fractionRemove !== undefined) {
+    const index = Number(target.dataset.fractionRemove);
+    if (!Number.isInteger(index) || state.fractionCalc.fractions.length < 2) return;
+    state.fractionCalc.fractions.splice(index, 1);
+    state.fractionCalc.operators.splice(index === 0 ? 0 : index - 1, 1);
+    state.fractionCalc.activeIndex = Math.min(index, state.fractionCalc.fractions.length - 1);
+    render();
+    return;
+  }
+  if (target.dataset.fractionGroup === "open") {
+    const term = state.fractionCalc.fractions[state.fractionCalc.activeIndex];
+    term.openGroups = term.openGroups ? term.openGroups - 1 : 1;
+    render();
+    return;
+  }
+  if (target.dataset.fractionGroupAdd) {
+    const index = Number(target.dataset.fractionIndex);
+    const term = state.fractionCalc.fractions[index];
+    if (!term) return;
+    if (target.dataset.fractionGroupAdd === "open") term.openGroups += 1;
+    if (target.dataset.fractionGroupAdd === "close") term.closeGroups += 1;
+    state.fractionCalc.activeIndex = index;
+    render();
+    return;
+  }
+  if (target.dataset.fractionGroup === "close") {
+    const term = state.fractionCalc.fractions[state.fractionCalc.activeIndex];
+    term.closeGroups = term.closeGroups ? term.closeGroups - 1 : 1;
+    render();
+    return;
+  }
+  if (target.dataset.fractionGroupMarker) {
+    const index = Number(target.dataset.fractionIndex);
+    const term = state.fractionCalc.fractions[index];
+    if (!term) return;
+    if (target.dataset.fractionGroupMarker === "open") term.openGroups = Math.max(0, term.openGroups - 1);
+    if (target.dataset.fractionGroupMarker === "close") term.closeGroups = Math.max(0, term.closeGroups - 1);
+    render();
+    return;
+  }
+  if (target.dataset.fractionAction === "clear") {
+    const input = root.querySelector("[data-fraction-expression]");
+    if (!input) return;
+    state.fractionCalc.expression = "";
+    state.fractionCursor = { start: 0, end: 0 };
+    input.value = "";
+    input.focus();
+    refreshFractionResult();
+    return;
+  }
+  if (target.dataset.fractionAction === "insert-template") {
+    const input = root.querySelector("[data-fraction-expression]");
+    if (!input) return;
+    const value = input.value;
+    const start = state.fractionCursor.start;
+    const end = state.fractionCursor.end;
+    const template = "()/()";
+    const updated = `${value.slice(0, start)}${template}${value.slice(end)}`;
+    const caret = start + 1;
+    state.fractionCalc.expression = updated;
+    state.fractionCursor = { start: caret, end: caret };
+    input.value = updated;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    refreshFractionResult();
+    return;
+  }
+  if (target.dataset.fractionAction === "backspace") {
+    const input = root.querySelector("[data-fraction-expression]");
+    if (!input) return;
+    const value = input.value;
+    const start = state.fractionCursor.start;
+    const end = state.fractionCursor.end;
+    const deletionStart = start === end ? Math.max(0, start - 1) : start;
+    const updated = `${value.slice(0, deletionStart)}${value.slice(end)}`;
+    state.fractionCalc.expression = updated;
+    state.fractionCursor = { start: deletionStart, end: deletionStart };
+    input.value = updated;
+    input.focus();
+    input.setSelectionRange(deletionStart, deletionStart);
+    refreshFractionResult();
+    return;
+  }
+  if (target.dataset.fractionAction === "negate") {
+    const input = root.querySelector("[data-fraction-expression]");
+    if (!input) return;
+    const value = input.value;
+    const start = state.fractionCursor.start;
+    const end = state.fractionCursor.end;
+    let updated;
+    let caret;
+    if (start !== end) {
+      const selected = value.slice(start, end);
+      const wrapped = `−(${selected})`;
+      updated = `${value.slice(0, start)}${wrapped}${value.slice(end)}`;
+      caret = start + wrapped.length;
+    } else if (value.startsWith("−(") && value.endsWith(")")) {
+      updated = value.slice(2, -1);
+      caret = Math.min(start, updated.length);
+    } else {
+      updated = `−(${value})`;
+      caret = value ? updated.length : 2;
+    }
+    state.fractionCalc.expression = updated;
+    state.fractionCursor = { start: caret, end: caret };
+    input.value = updated;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    refreshFractionResult();
+    return;
+  }
+  if (target.dataset.fractionAction === "evaluate") {
+    refreshFractionResult();
+    const answer = root.querySelector(".fraction-result-card");
+    answer?.classList.remove("fraction-answer-updated");
+    requestAnimationFrame(() => answer?.classList.add("fraction-answer-updated"));
+    return;
+  }
+  if (target.hasAttribute("data-fraction-copy")) {
+    try {
+      const { result, error } = getFractionCalculation();
+      if (!result) throw new Error(error);
+      await navigator.clipboard.writeText(result.fraction);
+      showToast("Результат скопирован");
+    } catch (error) {
+      showToast(error.message || "Не удалось скопировать результат");
+    }
+    return;
+  }
+  if (target.dataset.fractionInsert !== undefined) {
+    const input = root.querySelector("[data-fraction-expression]");
+    if (!input) return;
+    const value = input.value;
+    const start = state.fractionCursor.start;
+    const end = state.fractionCursor.end;
+    const token = target.dataset.fractionInsert;
+    const updated = `${value.slice(0, start)}${token}${value.slice(end)}`;
+    const caret = start + token.length;
+    state.fractionCalc.expression = updated;
+    state.fractionCursor = { start: caret, end: caret };
+    input.value = updated;
+    input.focus();
+    input.setSelectionRange(caret, caret);
+    refreshFractionResult();
+    return;
+  }
   if (target.hasAttribute("data-account-open")) {
     openAccountDrawer();
     return;
@@ -2189,8 +2767,7 @@ root.addEventListener("click", async (event) => {
     return;
   }
   if (target.dataset.mode) {
-    state.mode = target.dataset.mode;
-    updateResult();
+    void transitionCalculatorMode(target.dataset.mode);
     return;
   }
   if (target.dataset.professionalTool) {
@@ -2490,6 +3067,16 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+async function syncCalculatorAppConnection(userId) {
+  const { error } = await supabase
+    .from("user_app_connections")
+    .upsert(
+      { user_id: userId, app_id: "calculator", last_seen_at: new Date().toISOString() },
+      { onConflict: "user_id,app_id" },
+    );
+  if (error) throw new Error(`Не удалось подключить калькулятор к аккаунту: ${error.message}`);
+}
+
 supabase.auth.onAuthStateChange((_event, session) => {
   const nextUser = session?.user ? accountProfile(session.user) : null;
   const userChanged = state.accountUser?.id !== nextUser?.id
@@ -2498,7 +3085,51 @@ supabase.auth.onAuthStateChange((_event, session) => {
   const wasLoading = !state.accountReady;
   state.accountUser = nextUser;
   state.accountReady = true;
-  if (userChanged || wasLoading) render();
+  if (!nextUser) {
+    calculatorConnectionRevision += 1;
+    state.accountConnectionUserId = null;
+    state.accountConnectionStatus = "idle";
+    state.accountConnectionMessage = null;
+  } else {
+    const needsConnection = state.accountConnectionUserId !== nextUser.id
+      || state.accountConnectionStatus !== "connected";
+    state.accountConnectionUserId = nextUser.id;
+    if (needsConnection) {
+      state.accountConnectionStatus = "syncing";
+      state.accountConnectionMessage = null;
+    }
+  }
+  if (userChanged || wasLoading || (nextUser && state.accountConnectionStatus === "syncing" && state.accountOpen)) render();
+  if (nextUser) {
+    const userId = nextUser.id;
+    const revision = ++calculatorConnectionRevision;
+    window.setTimeout(async () => {
+      let statusChanged = false;
+      try {
+        await syncCalculatorAppConnection(userId);
+        if (revision !== calculatorConnectionRevision || state.accountUser?.id !== userId) return;
+        statusChanged = state.accountConnectionStatus !== "connected";
+        state.accountConnectionStatus = "connected";
+        state.accountConnectionMessage = null;
+      } catch (error) {
+        console.error("[Limon Calculator] Failed to sync connected app:", error);
+        if (revision !== calculatorConnectionRevision || state.accountUser?.id !== userId) return;
+        statusChanged = state.accountConnectionStatus !== "error";
+        state.accountConnectionStatus = "error";
+        state.accountConnectionMessage = "Не удалось подключить калькулятор. Проверьте применение миграции Supabase.";
+      }
+      if (statusChanged && state.accountOpen) render();
+    }, 0);
+  }
 });
 
 render();
+if (isTauri()) {
+  void invoke("get_storage_warning")
+    .then((warning) => {
+      if (!warning) return;
+      console.error("[Limon Calculator] Shared storage migration failed:", warning);
+      showToast(`Не удалось перенести данные в общее хранилище: ${warning}`);
+    })
+    .catch((error) => console.error("[Limon Calculator] Could not read storage status:", error));
+}

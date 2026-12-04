@@ -40,8 +40,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   from { opacity: 0; transform: scale(.985); }
   to { opacity: 1; transform: scale(1); }
 }
+@keyframes fraction-screen-retreat {
+  to { opacity: 0; transform: perspective(1100px) translate3d(0,24px,-140px) scale(.84); filter: blur(5px); }
+}
+@keyframes fraction-screen-arrive {
+  from { opacity: 0; transform: perspective(1100px) translate3d(0,22px,-100px) scale(.88); filter: blur(4px); }
+  to { opacity: 1; transform: perspective(1100px) translate3d(0,0,0) scale(1); filter: blur(0); }
+}
+.fraction-surface-retreat { transform-origin: center; animation: fraction-screen-retreat .32s cubic-bezier(.2,.8,.2,1) both; }
+.fraction-surface-arrive { transform-origin: center; animation: fraction-screen-arrive .42s cubic-bezier(.2,.8,.2,1) both; }
 .screen-enter > .topbar { animation: screen-item-enter .38s cubic-bezier(.2,.8,.2,1) backwards; }
-.screen-enter > .workspace, .screen-enter > .professional-page { animation: screen-item-enter .46s cubic-bezier(.2,.8,.2,1) .045s backwards; }
+.screen-enter > .workspace, .screen-enter > .professional-page, .screen-enter > .fraction-screen { animation: screen-item-enter .46s cubic-bezier(.2,.8,.2,1) .045s backwards; }
 .screen-enter .workspace-side-card, .screen-enter .visual-card { animation: screen-item-enter .4s cubic-bezier(.2,.8,.2,1) .08s backwards; }
 .screen-enter .workspace-side-card:nth-child(2), .screen-enter .visual-controls { animation-delay: .14s; }
 .screen-enter .workspace-side-card:nth-child(3) { animation-delay: .2s; }
@@ -53,10 +62,10 @@ input:not(.workspace-editor):focus-visible, select:focus-visible, textarea:not(.
 }
 .display { transition: border-color .2s ease, box-shadow .2s ease; }
 .display:focus-within { border-color: #d7def8; box-shadow: 0 0 0 3px rgba(67,97,238,.06); }
-.calculator, .history, .workspace-card, .workspace-side-card, .visual-card {
+.calculator, .history, .workspace-card, .workspace-side-card, .visual-card, .fraction-editor-card, .fraction-result-card {
   transition: border-color .2s ease, box-shadow .22s ease;
 }
-.calculator:hover, .history:hover, .workspace-card:hover, .workspace-side-card:hover, .visual-card:hover {
+.calculator:hover, .history:hover, .workspace-card:hover, .workspace-side-card:hover, .visual-card:hover, .fraction-editor-card:hover, .fraction-result-card:hover {
   border-color: #e0e6f2;
   box-shadow: 0 14px 38px rgba(35,47,83,.065);
 }
@@ -83,6 +92,7 @@ input:not(.workspace-editor):focus-visible, select:focus-visible, textarea:not(.
 .memory-actions { display: flex; align-items: center; gap: 5px; }
 .toolbar-chip { min-width: 43px; height: 28px; padding: 0 9px; border: 1px solid #e8ecf3; border-radius: 8px; background: #fff; color: #707a8e; font-size: 10px; font-weight: 700; cursor: pointer; }
 .toolbar-chip:hover, .toolbar-chip.is-active { border-color: #bbc8ff; background: #f1f4ff; color: var(--blue); }
+.advanced-panel-switch { display: flex; gap: 4px; }
 .display { position: relative; display: flex; min-height: 126px; flex-direction: column; align-items: flex-end; justify-content: center; overflow: hidden; margin: 10px 0; padding: 14px 20px; border: 1px solid #edf0f7; border-radius: 15px; background: linear-gradient(135deg,#fafbff 0%,#f7f8fd 100%); text-align: right; }
 .display__expression { width: 100%; min-height: 26px; overflow-x: auto; color: #8c94a7; font-size: clamp(14px,2vw,19px); white-space: nowrap; scrollbar-width: thin; }
 .display--evaluated .display__expression { color: #1c2539; font-family: Manrope, "Segoe UI", sans-serif; font-size: clamp(36px,6vw,51px); font-weight: 700; letter-spacing: -1.6px; line-height: 1.15; }
@@ -136,6 +146,79 @@ input:not(.workspace-editor):focus-visible, select:focus-visible, textarea:not(.
 .history-empty small { color: #a4abba; font-size: 9px; }
 .function-panel { margin: 3px 0 9px; padding: 9px 10px 10px; border: 1px solid #edf0f7; border-radius: 12px; background: #fbfcff; }
 .function-panel__label { color: #a0a8b7; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+.fraction-screen { display: flex; min-height: 0; flex: 1; flex-direction: column; gap: 12px; overflow: auto; }
+.fraction-screen-heading, .fraction-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.fraction-screen-heading { width: min(100%,760px); margin: 0 auto; }
+.fraction-screen-heading h1 { margin: 4px 0; font-family: Manrope, "Segoe UI", sans-serif; font-size: clamp(22px,2.5vw,29px); letter-spacing: -.8px; }
+.fraction-back { flex: 0 0 auto; }
+.fraction-workspace { display: flex; min-height: 0; flex: 1; align-items: flex-start; justify-content: center; }
+.fraction-editor-card, .fraction-result-card { border: 1px solid #e8ecf4; border-radius: 16px; background: var(--surface); box-shadow: 0 12px 35px rgba(35,47,83,.045); }
+.fraction-editor-card { display: flex; width: min(100%,760px); min-width: 0; flex-direction: column; gap: 12px; padding: 16px; }
+.fraction-editor-heading { align-items: center; min-height: 34px; }
+.fraction-editor-heading > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.fraction-editor-heading .professional-eyebrow { color: #8993a7; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.fraction-editor-heading strong { color: #2c3850; font-size: 14px; letter-spacing: -.2px; }
+.fraction-expression-hint { color: #8d95a6; font-size: 10px; }
+.fraction-expression-shell { position: relative; min-width: 0; overflow: hidden; border: 1px solid #e1e7f2; border-radius: 13px; background: linear-gradient(135deg,#fff 0%,#f7f9ff 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.8); transition: border-color .18s ease, box-shadow .18s ease; }
+.fraction-expression-shell:focus-within { border-color: #9eafff; box-shadow: 0 0 0 3px rgba(67,97,238,.1); }
+.fraction-expression-symbol { position: absolute; top: 50%; left: 15px; display: grid; width: 28px; height: 28px; place-items: center; transform: translateY(-50%); border-radius: 8px; background: #edf1ff; color: #536bd2; font-family: Georgia,serif; font-size: 18px; font-style: italic; pointer-events: none; }
+.fraction-expression-input { display: block; width: 100%; min-width: 0; height: 68px; padding: 12px 15px 12px 57px; border: 0; border-radius: inherit; outline: 0; background: transparent; color: #293247; caret-color: #293247; font-family: "JetBrains Mono",monospace; font-size: clamp(17px,2.2vw,22px); line-height: 1.3; }
+.fraction-expression-input::placeholder { color: #9ca7ba; font-family: Inter,"Segoe UI",sans-serif; font-size: 13px; }
+.fraction-visual-fraction { display: inline-grid; place-items: center; vertical-align: middle; }
+.fraction-visual-stack { display: grid; width: max-content; max-width: 100%; grid-template-rows: auto 1px auto; justify-items: center; font-size: .76em; line-height: 1.05; text-align: center; }
+.fraction-visual-stack > span:first-child, .fraction-visual-stack > span:last-child { min-height: 1em; padding: 0 2px; white-space: nowrap; }
+.fraction-visual-bar { width: 100%; min-width: 1.5ch; height: 1px; border-radius: 1px; background: #657398; }
+.fraction-preview-parenthesis { display: inline-block; width: 1ch; color: #46536b; font-family: Georgia,serif; font-size: 1.55em; font-weight: 300; line-height: .65; text-align: center; vertical-align: middle; }
+.fraction-active-label { color: #8d95a6; font-size: 9px; }
+.fraction-expression-actions { display: flex; align-items: center; gap: 6px; }
+.fraction-add, .fraction-copy { min-height: 32px; padding: 0 11px; border: 1px solid #dfe5f2; border-radius: 9px; background: #f7f8ff; color: #4b62c7; font-size: 11px; font-weight: 700; cursor: pointer; }
+.fraction-add:hover, .fraction-copy:hover:not(:disabled) { border-color: #bbc8ff; background: #eef1ff; }
+.fraction-groups-clear { min-height: 30px; padding: 0 8px; border: 1px solid #e8ecf3; border-radius: 8px; background: transparent; color: #778198; font-size: 9px; font-weight: 600; cursor: pointer; }
+.fraction-groups-clear:hover { border-color: #efc3c8; background: #fff5f6; color: #bd4a5a; }
+.fraction-group-button { display: grid; width: 30px; height: 32px; place-items: center; border: 1px solid #e1e6f0; border-radius: 8px; background: #fff; color: #53617e; font-family: Georgia,serif; font-size: 19px; cursor: pointer; }
+.fraction-group-button:hover { border-color: #bbc8ff; background: #f1f4ff; color: var(--blue); }
+.fraction-chain { display: flex; min-height: 120px; align-items: center; gap: 8px; overflow-x: auto; padding: 12px; border: 1px solid #e5eaf4; border-radius: 12px; background: #f9faff; scrollbar-width: thin; }
+.fraction-term-card { position: relative; display: grid; flex: 0 0 calc(var(--fraction-input-ch,7) * 1ch + 34px); grid-template-columns: minmax(0,1fr); grid-template-rows: 34px 2px 34px; align-items: center; gap: 3px; padding: 7px; border: 1px solid #e5eaf4; border-radius: 10px; background: #fff; cursor: pointer; }
+.fraction-term-card.is-active { border-color: #aab9ff; box-shadow: 0 0 0 2px rgba(67,97,238,.1); }
+.fraction-group-marker { display: flex; flex: 0 0 auto; align-self: stretch; align-items: center; padding: 0; border: 0; background: transparent; color: #53617e; font-family: Georgia,serif; font-size: clamp(54px,7vw,72px); font-weight: 300; line-height: .8; cursor: pointer; }
+.fraction-group-marker:hover { color: var(--blue); }
+.fraction-group-slot { display: grid; width: 22px; height: 42px; flex: 0 0 22px; place-items: center; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #9aa5ba; font-family: Georgia,serif; font-size: 26px; line-height: 1; cursor: pointer; }
+.fraction-group-slot:hover { border-color: #c8d2fa; background: #eef1ff; color: var(--blue); }
+.fraction-remove { position: absolute; top: -8px; right: -7px; display: grid; width: 19px; height: 19px; place-items: center; padding: 0; border: 1px solid #e7eaf1; border-radius: 50%; background: #fff; color: #8b95a9; font-size: 14px; line-height: 1; cursor: pointer; }
+.fraction-remove:hover:not(:disabled) { border-color: #f1bec5; background: #fff5f6; color: #c7485c; }
+.fraction-remove:disabled { display: none; }
+.fraction-input { width: 100%; min-width: 0; height: 34px; padding: 3px 5px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #293247; font-family: "JetBrains Mono",monospace; font-size: 16px; line-height: 1.2; text-align: center; }
+.fraction-input:hover { background: #f7f8fc; }
+.fraction-input:focus { border-color: #9eafff; background: #fff; outline: none; box-shadow: 0 0 0 2px rgba(67,97,238,.1); }
+.fraction-input::placeholder { color: #b6bdca; }
+.fraction-bar { height: 2px; border-radius: 2px; background: #657398; }
+.fraction-join { display: flex; flex: 0 0 34px; align-items: center; justify-content: center; }
+.fraction-operator-select { width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 8px; appearance: none; background: transparent; color: #46536b; font-size: 18px; font-weight: 700; text-align: center; text-align-last: center; cursor: pointer; }
+.fraction-operator-select:hover, .fraction-operator-select:focus { border-color: #dce3f4; background: #fff; outline: none; }
+.fraction-result-card { display: flex; min-height: 64px; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 13px; }
+.fraction-answer { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.fraction-answer .professional-eyebrow { color: #8993a7; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.fraction-result-value { display: inline-flex; max-width: 180px; flex-direction: column; align-items: stretch; justify-content: center; overflow-wrap: anywhere; color: #324779; font-family: "JetBrains Mono",monospace; font-size: 16px; font-variant-numeric: tabular-nums; line-height: 1.15; text-align: center; }
+.fraction-answer-numerator, .fraction-answer-denominator { max-width: 180px; overflow-wrap: anywhere; }
+.fraction-answer-bar { width: 100%; min-width: 26px; height: 2px; margin: 2px 0; border-radius: 2px; background: #657398; }
+.fraction-result-decimal { color: #7c8799; font-family: "JetBrains Mono",monospace; font-size: 11px; overflow-wrap: anywhere; }
+.fraction-copy { flex: 0 0 auto; }
+.fraction-copy:disabled { cursor: default; opacity: .45; }
+.fraction-error { margin: 0; color: #c7485c; font-size: 11px; line-height: 1.45; }
+.fraction-error:empty { display: none; }
+.fraction-keypad { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
+.fraction-keypad button { min-height: 43px; border: 1px solid #e7ebf3; border-radius: 9px; background: #fff; color: #354057; font-size: 16px; font-weight: 600; cursor: pointer; }
+.fraction-keypad button:hover { transform: translateY(-1px); border-color: #bbc8ff; background: #f5f7ff; color: var(--blue); }
+.fraction-keypad .fraction-key--template, .fraction-keypad .fraction-key--utility { background: #eef0ff; color: #4b62c7; }
+.fraction-keypad .fraction-key--parenthesis { font-family: Georgia,serif; font-size: 25px; font-weight: 400; }
+.fraction-template-icon { position: relative; display: inline-grid; width: 15px; height: 24px; grid-template-rows: 1fr 1fr; align-items: center; justify-items: center; gap: 2px; vertical-align: middle; }
+.fraction-template-icon::after { position: absolute; top: 50%; right: 1px; left: 1px; height: 1px; background: currentColor; content: ""; }
+.fraction-template-icon > span { z-index: 1; width: 12px; height: 9px; border: 1px dashed currentColor; border-radius: 1px; background: #eef0ff; }
+.fraction-keypad .fraction-key--operator { background: #f7f8fc; color: #52617e; }
+.fraction-keypad .fraction-key--equals { border-color: #4268ef; background: #4268ef; color: #fff; }
+.fraction-keypad .fraction-key--equals:hover { border-color: #3154d5; background: #3154d5; color: #fff; }
+.fraction-answer-updated { animation: fraction-answer-pulse .36s ease; }
+@keyframes fraction-answer-pulse { 50% { border-color: #aab9ff; box-shadow: 0 0 0 3px rgba(67,97,238,.1); } }
 .function-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; }
 .function-grid .key { min-height: 34px; border-radius: 8px; font-size: 11px; }
 .button { display: inline-flex; min-height: 35px; align-items: center; justify-content: center; padding: 0 12px; border: 0; border-radius: 8px; font-size: 10px; font-weight: 700; cursor: pointer; }
@@ -182,6 +265,8 @@ input:not(.workspace-editor):focus-visible, select:focus-visible, textarea:not(.
 .workspace-card__footer { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 12px 2px 0; color: #59667b; font-size: 9px; }
 .workspace-sidebar { display: flex; min-height: 0; flex-direction: column; gap: 12px; overflow: auto; }
 .workspace-side-card { padding: 18px; border-radius: 22px; box-shadow: 0 8px 24px rgba(35,47,83,.035); }
+body.professional-mode .workspace-lab .workspace-sidebar > .workspace-side-card,
+body.professional-mode .workspace-lab .workspace-sidebar > .workspace-side-card:hover { box-shadow: none; }
 .workspace-side-card h2 { margin: 4px 0 12px; color: #283248; font-family: Inter, sans-serif; font-size: 15px; letter-spacing: -.25px; }
 .workspace-side-heading { display: flex; align-items: center; justify-content: space-between; }
 .workspace-side-heading h2 { margin-bottom: 10px; }
@@ -439,9 +524,13 @@ body.theme-dark .calculator,
 body.theme-dark .history,
 body.theme-dark .workspace-card,
 body.theme-dark .workspace-side-card,
-body.theme-dark .visual-card { border-color: #354052; background: #1b2433; color: #e5eaf2; }
+body.theme-dark .visual-card,
+body.theme-dark .fraction-editor-card,
+body.theme-dark .fraction-result-card { border-color: #354052; background: #1b2433; color: #e5eaf2; }
 body.theme-dark .brand__copy strong,
 body.theme-dark .history h2,
+body.theme-dark .fraction-screen-heading h1,
+body.theme-dark .fraction-editor-heading h2,
 body.theme-dark .workspace-card__heading h1,
 body.theme-dark .professional-heading h1,
 body.theme-dark .workspace-side-card h2,
@@ -475,6 +564,16 @@ body.theme-dark .professional-tab:hover,
 body.theme-dark .professional-tab.is-active,
 body.theme-dark .converter-category button:not(.is-active):hover { background: #2a3550; color: #dce4ff; }
 body.theme-dark .toolbar-chip,
+body.theme-dark .fraction-input,
+body.theme-dark .fraction-operator,
+body.theme-dark .fraction-operator-select,
+body.theme-dark .fraction-tools button,
+body.theme-dark .fraction-keypad button,
+body.theme-dark .fraction-remove,
+body.theme-dark .fraction-add,
+body.theme-dark .fraction-group-button,
+body.theme-dark .fraction-groups-clear,
+body.theme-dark .fraction-copy,
 body.theme-dark .display__copy,
 body.theme-dark .key,
 body.theme-dark .button--secondary,
@@ -497,6 +596,8 @@ body.theme-dark .visual-form textarea,
 body.theme-dark .calculation-result button { border-color: #3b4659; background: #202a3a; color: #e0e6f0; }
 body.theme-dark .display,
 body.theme-dark .function-panel,
+body.theme-dark .fraction-chain,
+body.theme-dark .fraction-term-card,
 body.theme-dark .finance-result-grid article,
 body.theme-dark .finance-vat-results div,
 body.theme-dark .finance-pmt,
@@ -509,6 +610,8 @@ body.theme-dark .account-settings__fields select { border-color: #354052; backgr
 body.theme-dark .display__expression,
 body.theme-dark .display--evaluated .display__expression,
 body.theme-dark .display__result,
+body.theme-dark .fraction-result-value,
+body.theme-dark .fraction-group-marker,
 body.theme-dark .key,
 body.theme-dark .history-item strong,
 body.theme-dark .history-empty strong,
@@ -623,7 +726,20 @@ body.theme-dark .workspace-toolbar button:hover,
 body.theme-dark .workspace-tools > button:hover,
 body.theme-dark .account-trigger:hover { border-color: #6576c4; background-color: #2b3650; color: #edf1ff; }
 body.theme-dark .function-panel__label,
+body.theme-dark .fraction-screen-heading p,
+body.theme-dark .fraction-term-card > header,
+body.theme-dark .fraction-field,
+body.theme-dark .fraction-result-decimal,
+body.theme-dark .fraction-result-hint,
 body.theme-dark .workspace-tool-back { color: #c5d0ff; }
+body.theme-dark .fraction-input { color: #edf1f7; }
+body.theme-dark .fraction-bar { background: linear-gradient(90deg,transparent,#7989b0 14%,#7989b0 86%,transparent); }
+body.theme-dark .fraction-operator:hover,
+body.theme-dark .fraction-operator.is-active,
+body.theme-dark .fraction-tools button:hover,
+body.theme-dark .fraction-keypad button:hover,
+body.theme-dark .fraction-add:hover,
+body.theme-dark .fraction-copy:hover:not(:disabled) { border-color: #6576c4; background: #2b3650; color: #edf1ff; }
 body.theme-dark .button--secondary:hover,
 body.theme-dark .calculation-result button:hover { border-color: #6576c4; background: #2b3650; color: #edf1ff; }
 body.theme-dark .finance-table td { color: #e0e6f0; }
@@ -680,6 +796,8 @@ body.appearance-translucent .history,
 body.appearance-translucent .workspace-card,
 body.appearance-translucent .workspace-side-card,
 body.appearance-translucent .visual-card,
+body.appearance-translucent .fraction-editor-card,
+body.appearance-translucent .fraction-result-card,
 body.appearance-translucent .account-drawer {
   border-color: rgba(255,255,255,.58);
   background: rgba(244,247,253,.66);
@@ -689,6 +807,10 @@ body.appearance-translucent .account-drawer {
 }
 body.appearance-translucent .display,
 body.appearance-translucent .function-panel,
+body.appearance-translucent .fraction-term-card,
+body.appearance-translucent .fraction-input,
+body.appearance-translucent .fraction-add,
+body.appearance-translucent .fraction-copy,
 body.appearance-translucent .finance-result-grid article,
 body.appearance-translucent .finance-vat-results div,
 body.appearance-translucent .finance-pmt,
@@ -712,6 +834,8 @@ body.theme-dark.appearance-translucent .history,
 body.theme-dark.appearance-translucent .workspace-card,
 body.theme-dark.appearance-translucent .workspace-side-card,
 body.theme-dark.appearance-translucent .visual-card,
+body.theme-dark.appearance-translucent .fraction-editor-card,
+body.theme-dark.appearance-translucent .fraction-result-card,
 body.theme-dark.appearance-translucent .account-drawer {
   border-color: rgba(202,216,255,.22);
   background: rgba(25,34,52,.68);
@@ -719,6 +843,10 @@ body.theme-dark.appearance-translucent .account-drawer {
 }
 body.theme-dark.appearance-translucent .display,
 body.theme-dark.appearance-translucent .function-panel,
+body.theme-dark.appearance-translucent .fraction-term-card,
+body.theme-dark.appearance-translucent .fraction-input,
+body.theme-dark.appearance-translucent .fraction-add,
+body.theme-dark.appearance-translucent .fraction-copy,
 body.theme-dark.appearance-translucent .finance-result-grid article,
 body.theme-dark.appearance-translucent .finance-vat-results div,
 body.theme-dark.appearance-translucent .finance-pmt,
@@ -741,6 +869,8 @@ body.appearance-liquid-glass .history,
 body.appearance-liquid-glass .workspace-card,
 body.appearance-liquid-glass .workspace-side-card,
 body.appearance-liquid-glass .visual-card,
+body.appearance-liquid-glass .fraction-editor-card,
+body.appearance-liquid-glass .fraction-result-card,
 body.appearance-liquid-glass .account-drawer {
   position: relative;
   isolation: isolate;
@@ -758,6 +888,8 @@ body.appearance-liquid-glass .history::before,
 body.appearance-liquid-glass .workspace-card::before,
 body.appearance-liquid-glass .workspace-side-card::before,
 body.appearance-liquid-glass .visual-card::before,
+body.appearance-liquid-glass .fraction-editor-card::before,
+body.appearance-liquid-glass .fraction-result-card::before,
 body.appearance-liquid-glass .account-drawer::before {
   position: absolute;
   z-index: -1;
@@ -776,6 +908,13 @@ body.appearance-liquid-glass .mode-tab:not(.is-active),
 body.appearance-liquid-glass .finance-tabs > button:not(.is-active),
 body.appearance-liquid-glass .professional-tab:not(.is-active),
 body.appearance-liquid-glass .function-panel,
+body.appearance-liquid-glass .fraction-term-card,
+body.appearance-liquid-glass .fraction-input,
+body.appearance-liquid-glass .fraction-add,
+body.appearance-liquid-glass .fraction-copy,
+body.appearance-liquid-glass .fraction-operator,
+body.appearance-liquid-glass .fraction-tools button,
+body.appearance-liquid-glass .fraction-keypad button,
 body.appearance-liquid-glass .finance-result-grid article,
 body.appearance-liquid-glass .finance-vat-results div,
 body.appearance-liquid-glass .finance-pmt,
@@ -800,6 +939,8 @@ body.theme-dark.appearance-liquid-glass .history,
 body.theme-dark.appearance-liquid-glass .workspace-card,
 body.theme-dark.appearance-liquid-glass .workspace-side-card,
 body.theme-dark.appearance-liquid-glass .visual-card,
+body.theme-dark.appearance-liquid-glass .fraction-editor-card,
+body.theme-dark.appearance-liquid-glass .fraction-result-card,
 body.theme-dark.appearance-liquid-glass .account-drawer {
   border-color: rgba(218,229,255,.42);
   background: linear-gradient(145deg,rgba(48,61,83,.7),rgba(26,35,51,.6) 52%,rgba(41,54,75,.66));
@@ -813,6 +954,8 @@ body.theme-dark.appearance-liquid-glass .history::before,
 body.theme-dark.appearance-liquid-glass .workspace-card::before,
 body.theme-dark.appearance-liquid-glass .workspace-side-card::before,
 body.theme-dark.appearance-liquid-glass .visual-card::before,
+body.theme-dark.appearance-liquid-glass .fraction-editor-card::before,
+body.theme-dark.appearance-liquid-glass .fraction-result-card::before,
 body.theme-dark.appearance-liquid-glass .account-drawer::before {
   background:
     radial-gradient(ellipse at 12% 0%, rgba(255,255,255,.3), transparent 42%),
@@ -825,6 +968,13 @@ body.theme-dark.appearance-liquid-glass .mode-tab:not(.is-active),
 body.theme-dark.appearance-liquid-glass .finance-tabs > button:not(.is-active),
 body.theme-dark.appearance-liquid-glass .professional-tab:not(.is-active),
 body.theme-dark.appearance-liquid-glass .function-panel,
+body.theme-dark.appearance-liquid-glass .fraction-term-card,
+body.theme-dark.appearance-liquid-glass .fraction-input,
+body.theme-dark.appearance-liquid-glass .fraction-add,
+body.theme-dark.appearance-liquid-glass .fraction-copy,
+body.theme-dark.appearance-liquid-glass .fraction-operator,
+body.theme-dark.appearance-liquid-glass .fraction-tools button,
+body.theme-dark.appearance-liquid-glass .fraction-keypad button,
 body.theme-dark.appearance-liquid-glass .finance-result-grid article,
 body.theme-dark.appearance-liquid-glass .finance-vat-results div,
 body.theme-dark.appearance-liquid-glass .finance-pmt,
@@ -974,7 +1124,7 @@ body.theme-dark.appearance-liquid-glass .workspace-tools > button:hover {
   body { min-height: 620px; overflow: auto; }
   #app { min-height: 620px; height: auto; }
   .app-shell { width: min(100% - 20px,520px); min-height: 100vh; height: auto; padding: 10px 0; }
-  .topbar { align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 12px; }
+  .topbar { flex: 0 0 auto; align-items: flex-start; flex-direction: column; gap: 12px; margin-bottom: 12px; }
   .brand { min-width: 0; }
   .brand__logo { width: 41px; height: 41px; border-radius: 12px; }
   .mode-tabs { width: 100%; min-width: 0; }
@@ -1004,6 +1154,23 @@ body.theme-dark.appearance-liquid-glass .workspace-tools > button:hover {
   .finance-currency-picker { min-width: 0; }
   .finance-currency-picker select { max-width: 100%; }
   .workspace-tool-back { min-height: 34px; padding: 0 8px; }
+  .fraction-screen { overflow: visible; gap: 10px; }
+  .fraction-screen-heading { align-items: center; flex-direction: row; }
+  .fraction-screen-heading h1 { font-size: 21px; }
+  .fraction-back { width: auto; min-height: 34px; justify-content: center; }
+  .fraction-editor-card { gap: 10px; padding: 11px; border-radius: 14px; }
+  .fraction-editor-heading { align-items: center; flex-direction: row; }
+  .fraction-add { width: auto; }
+  .fraction-chain { min-height: 104px; gap: 6px; padding: 10px 8px; }
+  .fraction-term-card { flex-basis: calc(var(--fraction-input-ch,7) * 1ch + 14px); grid-template-rows: 30px 2px 30px; padding: 6px; }
+  .fraction-input { height: 30px; font-size: 14px; }
+  .fraction-result-card { min-height: 58px; gap: 6px; padding: 8px; }
+  .fraction-answer { align-items: center; flex-direction: row; gap: 7px; }
+  .fraction-result-value { font-size: 15px; }
+  .fraction-result-decimal { font-size: 10px; }
+  .fraction-copy { padding: 0 8px; font-size: 9px; }
+  .fraction-keypad { gap: 5px; }
+  .fraction-keypad button { min-height: 40px; }
   .programmer-toolbar { align-items: stretch; flex-direction: column; }
   .programmer-bits, .programmer-sign { justify-content: space-between; }
   .programmer-bits button, .programmer-sign button { flex: 1; padding: 0 5px; font-size: 9px; }
@@ -1043,4 +1210,38 @@ body.theme-dark.appearance-liquid-glass .workspace-tools > button:hover {
   .calculator-footer { flex-wrap: wrap; gap: 8px 13px; font-size: 8px; }
   .history { min-height: 220px; padding: 17px 15px 13px; }
   .history__list { max-height: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fraction-surface-retreat, .fraction-surface-arrive { animation-duration: .01ms; }
+}
+
+body.theme-dark .fraction-expression-shell { border-color: #354052; background: #202a3a; }
+body.theme-dark .fraction-expression-input { color: #edf1f7; caret-color: #edf1f7; -webkit-text-fill-color: #edf1f7; }
+body.theme-dark .fraction-expression-input::placeholder { color: #9eabc0; -webkit-text-fill-color: #9eabc0; }
+body.theme-dark .fraction-expression-symbol { background: #2c3954; color: #c5d0ff; }
+body.theme-dark .fraction-editor-heading strong { color: #edf1f7; }
+body.theme-dark .fraction-expression-hint { color: #b6c0d0; }
+body.theme-dark .fraction-template-icon > span { background: #202a3a; }
+body.theme-dark .fraction-preview-parenthesis { color: #d3dbea; }
+body.theme-dark .fraction-visual-bar { background: #aebbd7; }
+body.appearance-translucent .fraction-expression-shell {
+  border-color: rgba(255,255,255,.48);
+  background: rgba(255,255,255,.48);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+body.theme-dark.appearance-translucent .fraction-expression-shell {
+  border-color: rgba(202,216,255,.18);
+  background: rgba(30,41,62,.52);
+}
+body.appearance-liquid-glass .fraction-expression-shell {
+  border-color: rgba(255,255,255,.68);
+  background: linear-gradient(145deg,rgba(255,255,255,.58),rgba(248,250,255,.4));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 9px 28px rgba(48,65,112,.1);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+}
+body.theme-dark.appearance-liquid-glass .fraction-expression-shell {
+  border-color: rgba(218,229,255,.36);
+  background: linear-gradient(145deg,rgba(48,61,83,.58),rgba(26,35,51,.48));
 }

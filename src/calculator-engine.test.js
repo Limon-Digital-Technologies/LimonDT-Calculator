@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  calculateFractionExpression,
+  calculateFractionInputExpression,
   calculateMatrix,
   calculateProgrammerOperation,
+  calculateFractionOperation,
   calculateLoan,
   calculateCompoundInterest,
   calculateVat,
@@ -77,6 +80,51 @@ test("keeps safe expressions from accessing assignments or unavailable functions
 test("formats rational results and calculates fractions", () => {
   assert.equal(formatResult(1 / 3, { fraction: true }), "1/3");
   assert.equal(fractionFromParts(2, 6), "1/3");
+});
+
+test("calculates fraction operations with grouped expressions and rejects zero denominators", () => {
+  assert.equal(calculateFractionOperation("1", "2", "+", "1", "3").fraction, "5/6");
+  assert.equal(calculateFractionOperation("(1 + 2)", "3", "*", "4", "5").fraction, "4/5");
+  assert.equal(calculateFractionOperation("1", "2", "/", "3", "4").fraction, "2/3");
+  assert.throws(() => calculateFractionOperation("1", "0", "+", "1", "2"), /Знаменатель не может быть равен нулю/);
+  assert.throws(() => calculateFractionOperation("1", "2", "/", "0", "5"), /Нельзя делить на нулевую дробь/);
+});
+
+test("builds longer fraction expressions and respects arithmetic precedence", () => {
+  const result = calculateFractionExpression([
+    { numerator: "(1 + 1)", denominator: "4" },
+    { numerator: "1", denominator: "3" },
+    { numerator: "3", denominator: "4" },
+  ], ["+", "*"]);
+  assert.equal(result.fraction, "3/4");
+  assert.equal(
+    calculateFractionExpression([{ numerator: "(1)/(2)", denominator: "(3)/(4)" }], []).fraction,
+    "2/3",
+  );
+  assert.equal(calculateFractionExpression([
+    { numerator: "1", denominator: "2", openGroups: 1 },
+    { numerator: "1", denominator: "3", closeGroups: 1 },
+    { numerator: "3", denominator: "4" },
+  ], ["+", "*"]).fraction, "5/8");
+  assert.throws(
+    () => calculateFractionExpression([{ numerator: "1", denominator: "2", openGroups: 1 }], []),
+    /Закройте скобки в выражении/,
+  );
+  assert.throws(
+    () => calculateFractionExpression([{ numerator: "1", denominator: "2", closeGroups: 1 }], []),
+    /Нет открывающей скобки/,
+  );
+  assert.throws(() => calculateFractionExpression([{ numerator: "1", denominator: "2" }], ["+"]), /Добавьте дроби/);
+});
+
+test("evaluates a single fraction expression with normal operator precedence and parentheses", () => {
+  assert.equal(calculateFractionInputExpression("1/2 + 1/3 × 3/4").fraction, "3/4");
+  assert.equal(calculateFractionInputExpression("(1/2 + 1/3) × 3/4").fraction, "5/8");
+  assert.equal(calculateFractionInputExpression("(1/2)/(3/4)").fraction, "2/3");
+  assert.equal(calculateFractionInputExpression("0,5 + 1/4").fraction, "3/4");
+  assert.throws(() => calculateFractionInputExpression(""), /Введите выражение/);
+  assert.throws(() => calculateFractionInputExpression("1/"), /Проверьте числа, знаки и скобки/);
+  assert.throws(() => calculateFractionInputExpression("1/0"), /действительным числом/);
 });
 
 test("calculates symbolic derivatives and numeric integrals", () => {
@@ -208,6 +256,9 @@ test("calculates differential loans, VAT, compound interest, and margin", () => 
 
 test("converts length, mass, and temperature units", () => {
   assert.equal(convertProfessionalUnit(1, "length", "km", "m"), 1000);
+  assert.equal(convertProfessionalUnit(1, "length", "m", "km"), 0.001);
+  assert.equal(convertProfessionalUnit(1, "length", "cm", "km"), 0.00001);
+  assert.equal(formatResult(convertProfessionalUnit(1, "length", "m", "km")), "0.001");
   assert.equal(convertProfessionalUnit(1, "mass", "kg", "g"), 1000);
   assert.equal(convertProfessionalUnit(0, "temperature", "c", "f"), 32);
   assert.equal(convertProfessionalUnit(32, "temperature", "f", "c"), 0);
